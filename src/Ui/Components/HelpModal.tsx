@@ -115,6 +115,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           <ul>
             <li><strong>Rotate</strong>: Drag with mouse or single finger in perspective mode or Translate mode (when no vertex is selected).</li>
             <li><strong>Snap View</strong>: Double-click empty space to snap to the closest orthographic view (+X, +Y, +Z, etc.). Double-click a mesh face to rotate into that face's orthographic view.</li>
+            <li><strong>Orthographic Views</strong>: Use the six square buttons under the axis gizmo (+Z, -Z, +Y, -Y, +X, -X) to switch straight to that orthographic view.</li>
             <li><strong>Pan & Zoom</strong>: Use mouse wheel to zoom, or two-finger pinch and drag on touch screens.</li>
           </ul>
 

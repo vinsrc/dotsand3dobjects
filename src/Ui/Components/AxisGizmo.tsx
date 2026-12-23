@@ -170,9 +170,6 @@ export const AxisGizmo: React.FC = () => {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       style={{
-        position: "absolute",
-        top: "20px",
-        right: "20px",
         width: "110px",
         height: "110px",
         borderRadius: "50%",
@@ -181,7 +178,6 @@ export const AxisGizmo: React.FC = () => {
         cursor: isDragging ? "grabbing" : "grab",
         userSelect: "none",
         touchAction: "none",
-        zIndex: 50,
       }}
     >
       <svg

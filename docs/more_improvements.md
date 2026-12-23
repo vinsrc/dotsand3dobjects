@@ -61,3 +61,26 @@ Add a load menu item in the file menu, it should show a list of saved json files
 Add an export save file menu item, it should export the current data model into a json file. 
 
 add an load save file menu item, it should load the save json file into the current window.
+
+
+* Mirror:
+
+add a new button Mirror Vertex.  user selects many vertex and click Mirror vertex , it clones and vertex and mirrors with an default offset,  show a floating window with offset, the user can modify and click apply  to create the vertex. if the user clicks cancel, the cloned vertices are deleted.
+
+* Rectangular Selection:
+
+Support rectangular selection tool. next to multi selection, Add a button, with icon rectangular tool selection. on clicking on it, the drag rotation will be disabled, the user can draw a dotted rectangle and select the vertex that covers it like blender or photoshop. 
+
+* 3d gizmo enhancements
+
+Clicking on the 3d gizmo axis label will flip it to the negative axis. forexample. if 3d gizmos is showing +Z,  on clicking Z again, it should flip to -Z view. same for other axis too.  add -Z , -X, -Y on the axis. 
+
+
+* Highlight equi distant grid lines.
+
+when move vertex and new vertex mode, when a vertex is selected, the grid lines should highlight and the grid lines on the opposite side of the 
+
+
+* Clicking Apply on Transform Object Dimensions box should close the box and return to default mode.
+
+* The transform object button should be disabled if there is only vertex left in the entire object.

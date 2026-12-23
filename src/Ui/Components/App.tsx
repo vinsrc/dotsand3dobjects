@@ -5,6 +5,7 @@ import { ToolBar } from "./ToolBar";
 import { SideToolBar } from "./SideToolBar";
 import { ViewportCanvas } from "./ViewportCanvas";
 import { AxisGizmo } from "./AxisGizmo";
+import { OrthographicViewButtons } from "./OrthographicViewButtons";
 import { ErrorModal } from "./ErrorModal";
 import { MaterialLibraryPanel } from "./MaterialLibraryPanel";
 import { HelpModal } from "./HelpModal";
@@ -72,7 +73,22 @@ const AppContent: React.FC = () => {
           }}
         >
           <ViewportCanvas />
-          <AxisGizmo />
+          <div
+            data-testid="viewport-orientation-controls"
+            style={{
+              position: "absolute",
+              top: "20px",
+              right: "20px",
+              zIndex: 50,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            <AxisGizmo />
+            <OrthographicViewButtons />
+          </div>
         </div>
 
         {materialLibraryDock === "right" && <MaterialLibraryPanel />}
