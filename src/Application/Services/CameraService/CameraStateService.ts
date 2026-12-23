@@ -75,10 +75,8 @@ export class CameraStateService {
     axisIdentifier: OrthographicAxis,
     customUp?: Vector3D
   ): void {
-    const currentUp = this.currentStrategy.getUpDirection();
-    const upDirection =
-      customUp ??
-      this.viewSelector.findClosestUpDirection(axisIdentifier, currentUp);
+    // A named axis always uses the same up vector, so screen quadrants stay put.
+    const upDirection = customUp ?? this.canonicalUpDirection(axisIdentifier);
 
     this.currentStrategy = this.strategyFactory.createStrategy(
       axisIdentifier,
@@ -99,8 +97,8 @@ export class CameraStateService {
           -upDirection.coordinateX,
           -upDirection.coordinateZ
         );
-        this.azimuthRadians = this.normalizeAzimuth(rawAzimuth);
-        this.elevationRadians = Math.PI / 2 - 0.01;
+        this.azimuthRadians = this.wrapRadians(rawAzimuth);
+        this.elevationRadians = Math.PI / 2;
         break;
       }
       case "-Y": {
@@ -108,8 +106,8 @@ export class CameraStateService {
           upDirection.coordinateX,
           upDirection.coordinateZ
         );
-        this.azimuthRadians = this.normalizeAzimuth(rawAzimuth);
-        this.elevationRadians = -Math.PI / 2 + 0.01;
+        this.azimuthRadians = this.wrapRadians(rawAzimuth);
+        this.elevationRadians = -Math.PI / 2;
         break;
       }
       case "+Z":
@@ -174,39 +172,45 @@ export class CameraStateService {
         -bestUpDirection.coordinateX,
         -bestUpDirection.coordinateZ
       );
-      this.azimuthRadians = this.normalizeAzimuth(rawAzimuth);
+      this.azimuthRadians = this.wrapRadians(rawAzimuth);
     } else {
       const rawAzimuth = Math.atan2(
         bestUpDirection.coordinateX,
         bestUpDirection.coordinateZ
       );
-      this.azimuthRadians = this.normalizeAzimuth(rawAzimuth);
+      this.azimuthRadians = this.wrapRadians(rawAzimuth);
     }
   }
 
-  private normalizeAzimuth(rawAzimuth: number): number {
-    if (Math.abs(rawAzimuth) < 1e-10) {
+  private canonicalUpDirection(axisIdentifier: OrthographicAxis): Vector3D {
+    if (axisIdentifier === "+Y") {
+      return new Vector3D(0, 0, -1);
+    }
+    if (axisIdentifier === "-Y") {
+      return new Vector3D(0, 0, 1);
+    }
+    return new Vector3D(0, 1, 0);
+  }
+
+  private wrapRadians(angleRadians: number): number {
+    const fullTurn = Math.PI * 2;
+    let wrappedAngle = angleRadians % fullTurn;
+    if (wrappedAngle <= -Math.PI) {
+      wrappedAngle += fullTurn;
+    } else if (wrappedAngle > Math.PI) {
+      wrappedAngle -= fullTurn;
+    }
+    if (Math.abs(wrappedAngle) < 1e-10) {
       return 0;
     }
-    if (Math.abs(rawAzimuth - (-Math.PI)) < 1e-10) {
-      return Math.PI;
-    }
-    return rawAzimuth;
+    return wrappedAngle;
   }
 
   public orbit(deltaAzimuth: number, deltaElevation: number): void {
-    this.azimuthRadians += deltaAzimuth;
-    this.elevationRadians += deltaElevation;
-
-    // Constrain elevation angle to avoid gimbal lock
-    const maximumElevation = Math.PI / 2 - 0.01;
-    const minimumElevation = -Math.PI / 2 + 0.01;
-
-    if (this.elevationRadians > maximumElevation) {
-      this.elevationRadians = maximumElevation;
-    } else if (this.elevationRadians < minimumElevation) {
-      this.elevationRadians = minimumElevation;
-    }
+    this.azimuthRadians = this.wrapRadians(this.azimuthRadians + deltaAzimuth);
+    this.elevationRadians = this.wrapRadians(
+      this.elevationRadians + deltaElevation
+    );
 
     this.currentStrategy = new PerspectiveViewStrategy(
       this.azimuthRadians,

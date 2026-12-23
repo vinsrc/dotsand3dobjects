@@ -30,18 +30,25 @@ describe("CameraStateService", () => {
 
     cameraService.setOrthographicAxis("+Y");
     expect(cameraService.getAzimuth()).toBe(0);
-    expect(cameraService.getElevation()).toBeCloseTo(Math.PI / 2 - 0.01, 5);
+    expect(cameraService.getElevation()).toBeCloseTo(Math.PI / 2, 5);
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 0, -1)
+    );
 
-    // Switching directly to -Y preserves the -Z up direction from +Y, setting azimuth to PI
     cameraService.setOrthographicAxis("-Y");
     expect(cameraService.isOrthographic()).toBe(true);
     expect(cameraService.getActiveStrategy().getAxisLabel()).toBe("-Y");
-    expect(cameraService.getAzimuth()).toBe(Math.PI);
-    expect(cameraService.getElevation()).toBeCloseTo(-Math.PI / 2 + 0.01, 5);
-
-    // Explicit +Z up vector for -Y sets azimuth to 0
-    cameraService.setOrthographicAxis("-Y", new Vector3D(0, 0, 1));
     expect(cameraService.getAzimuth()).toBe(0);
+    expect(cameraService.getElevation()).toBeCloseTo(-Math.PI / 2, 5);
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 0, 1)
+    );
+
+    cameraService.setOrthographicAxis("-Y", new Vector3D(1, 0, 0));
+    expect(cameraService.getAzimuth()).toBeCloseTo(Math.PI / 2, 5);
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(1, 0, 0)
+    );
 
     cameraService.setOrthographicAxis("+Z");
     expect(cameraService.getAzimuth()).toBe(0);
@@ -51,12 +58,12 @@ describe("CameraStateService", () => {
     expect(cameraService.getAzimuth()).toBe(Math.PI);
     expect(cameraService.getElevation()).toBe(0);
 
-    // Orbiting after +Y continues seamlessly from top view
+    // Orbiting after +Y continues off the top view, including back toward the horizon
     cameraService.setOrthographicAxis("+Y");
     cameraService.orbit(0.1, -0.2);
     expect(cameraService.isOrthographic()).toBe(false);
     expect(cameraService.getAzimuth()).toBeCloseTo(0.1, 5);
-    expect(cameraService.getElevation()).toBeCloseTo(Math.PI / 2 - 0.01 - 0.2, 5);
+    expect(cameraService.getElevation()).toBeCloseTo(Math.PI / 2 - 0.2, 5);
   });
 
   it("should handle zooming in and out with limits", () => {
@@ -71,19 +78,46 @@ describe("CameraStateService", () => {
     expect(cameraService.getCameraDistance()).toBe(initialDistance);
   });
 
-  it("should handle orbiting and constrain elevation", () => {
+  it("should keep orbiting past the vertical poles", () => {
     const factory = new OrthographicViewStrategyFactory();
     const cameraService = new CameraStateService(factory);
 
     cameraService.orbit(0.5, 0.2);
     expect(cameraService.isOrthographic()).toBe(false);
 
-    // Test extreme elevation clamping
-    cameraService.orbit(0, 10);
-    expect(cameraService.getElevation()).toBeLessThan(Math.PI / 2);
+    const wrapRadians = (angleRadians: number): number => {
+      const fullTurn = Math.PI * 2;
+      let wrappedAngle = angleRadians % fullTurn;
+      if (wrappedAngle <= -Math.PI) {
+        wrappedAngle += fullTurn;
+      } else if (wrappedAngle > Math.PI) {
+        wrappedAngle -= fullTurn;
+      }
+      return wrappedAngle;
+    };
 
-    cameraService.orbit(0, -20);
-    expect(cameraService.getElevation()).toBeGreaterThan(-Math.PI / 2);
+    cameraService.orbit(0, 10);
+    const elevationAfterLargeOrbit = cameraService.getElevation();
+    expect(elevationAfterLargeOrbit).toBeCloseTo(
+      wrapRadians(Math.PI / 6 + 0.2 + 10),
+      5
+    );
+    expect(Math.abs(elevationAfterLargeOrbit)).toBeGreaterThan(Math.PI / 2);
+
+    const viewBeforeFurtherOrbit = cameraService
+      .getActiveStrategy()
+      .getViewDirection();
+    cameraService.orbit(0, 0.35);
+    expect(cameraService.getElevation()).toBeCloseTo(
+      elevationAfterLargeOrbit + 0.35,
+      5
+    );
+    expect(
+      cameraService
+        .getActiveStrategy()
+        .getViewDirection()
+        .equals(viewBeforeFurtherOrbit)
+    ).toBe(false);
   });
 
   it("should update target point and fit to bounding radius", () => {
@@ -178,22 +212,46 @@ describe("CameraStateService", () => {
     expect(cameraService.getActiveFaceIndex()).toBeNull();
   });
 
-  it("should preserve closest up direction when switching to +Y from rotated perspective view", () => {
+  it("should use a fixed up direction for each orthographic axis after tumbling", () => {
     const factory = new OrthographicViewStrategyFactory();
     const cameraService = new CameraStateService(factory);
 
-    // Orbit to azimuth near PI (viewing from -Z towards +Z) with high elevation (looking down)
-    // From this perspective, +Z is pointing towards screen up.
-    cameraService.orbit(Math.PI * 0.75, Math.PI / 4);
+    cameraService.orbit(1.2, Math.PI);
 
-    // Switch to orthographic +Y view (e.g. via gizmo or double click)
+    cameraService.setOrthographicAxis("+X");
+    expect(cameraService.getActiveStrategy().getViewDirection()).toEqual(
+      new Vector3D(1, 0, 0)
+    );
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 1, 0)
+    );
+
+    cameraService.orbit(0.8, 1.4);
+    cameraService.setOrthographicAxis("+X");
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 1, 0)
+    );
+
+    cameraService.setOrthographicAxis("-X");
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 1, 0)
+    );
     cameraService.setOrthographicAxis("+Y");
-
-    // Camera up direction should be +Z, not flipped to -Z
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 0, -1)
+    );
+    cameraService.setOrthographicAxis("-Y");
     expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
       new Vector3D(0, 0, 1)
     );
-    expect(cameraService.getAzimuth()).toBeCloseTo(Math.PI, 2);
+    cameraService.setOrthographicAxis("+Z");
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 1, 0)
+    );
+    cameraService.setOrthographicAxis("-Z");
+    expect(cameraService.getActiveStrategy().getUpDirection()).toEqual(
+      new Vector3D(0, 1, 0)
+    );
   });
 
   it("should preserve closest up direction when double clicking / setting face orthographic view on XZ face", () => {
